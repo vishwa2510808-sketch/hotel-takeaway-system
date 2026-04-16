@@ -1,0 +1,36 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8"/>
+  <title>Manager Login</title>
+  <style>
+    body { background: #0f0b05; color: #f5ead8; font-family: sans-serif; display: flex; align-items: center; justify-content: center; height: 100vh; margin: 0; }
+    .box { background: #1a1409; border: 1px solid rgba(200,146,42,0.2); border-radius: 16px; padding: 40px; width: 320px; text-align: center; }
+    h2 { color: #c8922a; margin-bottom: 24px; }
+    input { width: 100%; padding: 10px; margin-bottom: 14px; background: #221b0c; border: 1px solid rgba(200,146,42,0.2); border-radius: 8px; color: #f5ead8; font-size: 14px; }
+    button { width: 100%; padding: 12px; background: #c8922a; border: none; border-radius: 8px; color: #0f0b05; font-weight: bold; cursor: pointer; font-size: 15px; }
+    #msg { color: red; font-size: 13px; margin-top: 10px; }
+  </style>
+</head>
+<body>
+  <div class="box">
+    <h2>Manager Login</h2>
+    <input type="text" id="user" placeholder="Username"/>
+    <input type="password" id="pass" placeholder="Password"/>
+    <button onclick="login()">Login</button>
+    <p id="msg"></p>
+  </div>
+  <script>
+    async function login() {
+      const res = await fetch('/manager/login', {
+        method: 'POST',
+        headers: {'Content-Type': 'application/json'},
+        body: JSON.stringify({username: document.getElementById('user').value, password: document.getElementById('pass').value})
+      });
+      const data = await res.json();
+      if (data.status === 'ok') window.location.href = '/manager';
+      else document.getElementById('msg').textContent = 'Invalid credentials!';
+    }
+  </script>
+</body>
+</html>

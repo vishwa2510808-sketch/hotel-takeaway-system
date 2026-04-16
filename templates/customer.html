@@ -1,0 +1,528 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8"/>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>Customer — TakeAway</title>
+  <link href="https://fonts.googleapis.com/css2?family=Playfair+Display:ital,wght@0,600;0,700;1,600&family=DM+Sans:wght@400;500&display=swap" rel="stylesheet"/>
+
+  <style>
+    :root {
+      --gold:       #c8922a;
+      --gold-light: #f5d485;
+      --gold-dim:   rgba(200,146,42,0.15);
+      --bg:         #0f0b05;
+      --bg-card:    #1a1409;
+      --bg-card2:   #221b0c;
+      --text:       #f5ead8;
+      --text-muted: #8a7050;
+      --border:     rgba(200,146,42,0.2);
+      --green:      #4caf50;
+      --red:        #e53935;
+    }
+
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      background: var(--bg);
+      color: var(--text);
+      font-family: 'DM Sans', sans-serif;
+      min-height: 100vh;
+    }
+
+    /* Grain */
+    body::before {
+      content: '';
+      position: fixed; inset: 0;
+      background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 200 200' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.75' numOctaves='4' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+      opacity: 0.035; pointer-events: none; z-index: 0;
+    }
+
+    /* ── Topbar ── */
+    .topbar {
+      position: sticky; top: 0; z-index: 100;
+      background: rgba(15,11,5,0.92);
+      backdrop-filter: blur(12px);
+      border-bottom: 0.5px solid var(--border);
+      padding: 14px 24px;
+      display: flex; align-items: center; justify-content: space-between;
+      animation: fadeDown 0.5s ease both;
+    }
+    .back-link {
+      font-size: 13px; color: var(--text-muted);
+      text-decoration: none; display: flex; align-items: center; gap: 6px;
+      transition: color 0.2s;
+    }
+    .back-link:hover { color: var(--gold); }
+    .topbar-title {
+      font-family: 'Playfair Display', serif;
+      font-size: 17px; color: var(--gold-light);
+    }
+    .token-chip {
+      background: var(--gold-dim);
+      border: 1px solid var(--border);
+      border-radius: 20px;
+      padding: 4px 12px;
+      font-size: 12px; font-weight: 500; color: var(--gold-light);
+      display: none;
+    }
+    .token-chip.visible { display: inline-block; animation: popIn 0.4s ease both; }
+
+    /* ── Notification Toast ── */
+    .toast {
+      position: fixed; top: 72px; left: 50%; transform: translateX(-50%) translateY(-20px);
+      background: #1a2e1a; border: 1px solid rgba(76,175,80,0.4);
+      border-radius: 12px; padding: 12px 20px;
+      font-size: 13px; color: #a5d6a7;
+      display: flex; align-items: center; gap: 10px;
+      opacity: 0; pointer-events: none;
+      transition: all 0.35s ease;
+      z-index: 200; white-space: nowrap;
+    }
+    .toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
+    .toast-dot { width: 8px; height: 8px; border-radius: 50%; background: var(--green); flex-shrink: 0; }
+
+    /* ── Layout ── */
+    .layout {
+      position: relative; z-index: 1;
+      display: grid;
+      grid-template-columns: 1fr 340px;
+      gap: 0;
+      max-width: 1100px;
+      margin: 0 auto;
+      min-height: calc(100vh - 57px);
+    }
+
+    /* ── Menu Side ── */
+    .menu-side {
+      padding: 32px 28px;
+      border-right: 0.5px solid var(--border);
+      animation: fadeUp 0.6s ease 0.1s both;
+    }
+    .section-eyebrow {
+      font-size: 10px; letter-spacing: 0.18em; text-transform: uppercase;
+      color: var(--gold); margin-bottom: 8px;
+    }
+    .section-title {
+      font-family: 'Playfair Display', serif;
+      font-size: 26px; font-weight: 700; color: var(--text);
+      margin-bottom: 6px;
+    }
+    .section-sub { font-size: 13px; color: var(--text-muted); margin-bottom: 28px; }
+
+    /* Category filter */
+    .filters {
+      display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 24px;
+    }
+    .filter-btn {
+      padding: 6px 14px; border-radius: 20px; font-size: 12px; font-weight: 500;
+      border: 0.5px solid var(--border); background: transparent;
+      color: var(--text-muted); cursor: pointer; font-family: 'DM Sans', sans-serif;
+      transition: all 0.2s;
+    }
+    .filter-btn.active, .filter-btn:hover {
+      background: var(--gold-dim); border-color: var(--gold); color: var(--gold-light);
+    }
+
+    /* Menu grid */
+    .menu-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(200px, 1fr));
+      gap: 14px;
+    }
+    .menu-card {
+      background: var(--bg-card);
+      border: 1px solid var(--border);
+      border-radius: 16px; padding: 20px 16px 16px;
+      cursor: pointer; position: relative; overflow: hidden;
+      transition: transform 0.25s ease, border-color 0.25s ease, box-shadow 0.25s ease;
+      animation: fadeUp 0.5s ease both;
+    }
+    .menu-card:hover { transform: translateY(-4px); border-color: var(--gold); box-shadow: 0 8px 28px rgba(200,146,42,0.12); }
+    .menu-card.in-cart { border-color: var(--gold); background: var(--bg-card2); box-shadow: 0 0 0 1px var(--gold) inset; }
+    .menu-card.unavailable { opacity: 0.4; cursor: not-allowed; pointer-events: none; }
+
+    .card-emoji { font-size: 32px; margin-bottom: 12px; display: block; }
+    .card-name { font-size: 14px; font-weight: 500; color: var(--text); margin-bottom: 4px; }
+    .card-desc { font-size: 11px; color: var(--text-muted); margin-bottom: 12px; line-height: 1.5; }
+    .card-footer { display: flex; justify-content: space-between; align-items: center; }
+    .card-price { font-size: 15px; font-weight: 500; color: var(--gold); }
+    .avail-badge {
+      font-size: 10px; padding: 3px 8px; border-radius: 10px; font-weight: 500;
+      background: rgba(76,175,80,0.12); color: #81c784; border: 0.5px solid rgba(76,175,80,0.3);
+    }
+    .avail-badge.out { background: rgba(229,57,53,0.1); color: #ef9a9a; border-color: rgba(229,57,53,0.3); }
+
+    /* Checkmark overlay */
+    .check-overlay {
+      position: absolute; top: 10px; right: 10px;
+      width: 22px; height: 22px; border-radius: 50%;
+      background: var(--gold); display: flex; align-items: center; justify-content: center;
+      font-size: 12px; color: #1a1409;
+      opacity: 0; transform: scale(0.5);
+      transition: all 0.25s ease;
+    }
+    .menu-card.in-cart .check-overlay { opacity: 1; transform: scale(1); }
+
+    /* ── Cart Side ── */
+    .cart-side {
+      padding: 32px 24px;
+      display: flex; flex-direction: column;
+      animation: fadeUp 0.6s ease 0.2s both;
+      position: sticky; top: 57px; height: calc(100vh - 57px); overflow-y: auto;
+    }
+    .cart-header { margin-bottom: 20px; }
+    .cart-title {
+      font-family: 'Playfair Display', serif;
+      font-size: 22px; color: var(--text); margin-bottom: 4px;
+    }
+    .cart-count { font-size: 12px; color: var(--text-muted); }
+
+    .cart-empty {
+      flex: 1; display: flex; flex-direction: column;
+      align-items: center; justify-content: center; text-align: center;
+      padding: 40px 0;
+    }
+    .empty-icon { font-size: 40px; margin-bottom: 12px; opacity: 0.4; }
+    .empty-msg { font-size: 13px; color: var(--text-muted); line-height: 1.6; }
+
+    .cart-items { flex: 1; margin-bottom: 20px; }
+    .cart-line {
+      display: flex; justify-content: space-between; align-items: center;
+      padding: 12px 0; border-bottom: 0.5px solid var(--border);
+      animation: fadeUp 0.3s ease both;
+    }
+    .cart-line-left { display: flex; align-items: center; gap: 10px; }
+    .cart-line-emoji { font-size: 18px; }
+    .cart-line-name { font-size: 13px; font-weight: 500; color: var(--text); }
+    .cart-line-price { font-size: 13px; color: var(--gold); font-weight: 500; }
+    .remove-btn {
+      background: none; border: none; cursor: pointer;
+      font-size: 14px; color: var(--text-muted);
+      padding: 2px 6px; border-radius: 4px;
+      transition: color 0.2s, background 0.2s;
+      margin-left: 8px;
+    }
+    .remove-btn:hover { color: var(--red); background: rgba(229,57,53,0.1); }
+
+    /* Bill summary */
+    .bill-box {
+      background: var(--bg-card);
+      border: 0.5px solid var(--border);
+      border-radius: 14px; padding: 16px;
+      margin-bottom: 16px;
+    }
+    .bill-row {
+      display: flex; justify-content: space-between;
+      font-size: 13px; color: var(--text-muted); margin-bottom: 8px;
+    }
+    .bill-divider { height: 0.5px; background: var(--border); margin: 10px 0; }
+    .bill-total {
+      display: flex; justify-content: space-between;
+      font-size: 17px; font-weight: 500; color: var(--text);
+    }
+    .bill-total span:last-child { color: var(--gold-light); }
+
+    /* Pay button */
+    .pay-btn {
+      width: 100%; padding: 16px;
+      background: var(--gold); color: #1a1409;
+      border: none; border-radius: 14px;
+      font-size: 15px; font-weight: 500;
+      font-family: 'DM Sans', sans-serif;
+      cursor: pointer; position: relative; overflow: hidden;
+      transition: background 0.25s, transform 0.15s;
+    }
+    .pay-btn:hover { background: #d9a030; transform: translateY(-1px); }
+    .pay-btn:active { transform: scale(0.98); }
+    .pay-btn:disabled {
+      background: var(--green); color: #fff;
+      cursor: not-allowed; transform: none;
+    }
+    /* shimmer */
+    .pay-btn::after {
+      content: '';
+      position: absolute; top: 0; left: -100%;
+      width: 60%; height: 100%;
+      background: linear-gradient(90deg, transparent, rgba(255,255,255,0.25), transparent);
+      animation: shimmer 2.2s infinite;
+    }
+    .pay-btn:disabled::after { display: none; }
+    @keyframes shimmer { to { left: 160%; } }
+
+    /* Token reveal */
+    .token-reveal {
+      background: var(--bg-card2);
+      border: 1px solid var(--gold);
+      border-radius: 14px; padding: 20px;
+      text-align: center; margin-bottom: 16px;
+      display: none;
+    }
+    .token-reveal.show { display: block; animation: popIn 0.4s ease both; }
+    .token-label { font-size: 11px; letter-spacing: 0.15em; text-transform: uppercase; color: var(--text-muted); margin-bottom: 8px; }
+    .token-number {
+      font-family: 'Playfair Display', serif;
+      font-size: 32px; color: var(--gold-light); font-weight: 700; letter-spacing: 0.05em;
+    }
+    .token-hint { font-size: 11px; color: var(--text-muted); margin-top: 6px; }
+
+    /* ── Keyframes ── */
+    @keyframes fadeUp   { from { opacity: 0; transform: translateY(18px); } to { opacity: 1; transform: translateY(0); } }
+    @keyframes fadeDown { from { opacity: 0; transform: translateY(-14px); } to { opacity: 1; transform: translateY(0); } }
+    @keyframes popIn    { from { opacity: 0; transform: scale(0.88); } to { opacity: 1; transform: scale(1); } }
+
+    /* ── Responsive ── */
+    @media (max-width: 760px) {
+      .layout { grid-template-columns: 1fr; }
+      .cart-side { position: static; height: auto; border-top: 0.5px solid var(--border); }
+      .menu-side { border-right: none; padding: 24px 16px; }
+      .cart-side { padding: 24px 16px 40px; }
+    }
+  </style>
+</head>
+<body>
+
+  <!-- Toast notification -->
+  <div class="toast" id="toast">
+    <div class="toast-dot"></div>
+    <span id="toast-msg">Order confirmed!</span>
+  </div>
+
+  <!-- Topbar -->
+  <div class="topbar">
+    <a href="/" class="back-link">← Back</a>
+    <div class="topbar-title">Order Menu</div>
+    <div class="token-chip" id="token-chip">Token #—</div>
+  </div>
+
+  <!-- Main Layout -->
+  <div class="layout">
+
+    <!-- ── MENU SIDE ── -->
+    <div class="menu-side">
+      <p class="section-eyebrow">Today's Selection</p>
+      <h1 class="section-title">What would you like?</h1>
+      <p class="section-sub">Tap an item to add it to your cart</p>
+
+      <!-- Category filters -->
+      <div class="filters">
+        <button class="filter-btn active" onclick="filterMenu('all', this)">All</button>
+        <button class="filter-btn" onclick="filterMenu('main', this)">Main Course</button>
+        <button class="filter-btn" onclick="filterMenu('bread', this)">Breads</button>
+        <button class="filter-btn" onclick="filterMenu('drinks', this)">Drinks</button>
+        <button class="filter-btn" onclick="filterMenu('dessert', this)">Desserts</button>
+      </div>
+
+      <!-- Menu items -->
+      <div class="menu-grid" id="menu-grid">
+        <!-- Populated by JS -->
+      </div>
+    </div>
+
+    <!-- ── CART SIDE ── -->
+    <div class="cart-side">
+      <div class="cart-header">
+        <h2 class="cart-title">Your Cart</h2>
+        <p class="cart-count" id="cart-count">0 items</p>
+      </div>
+
+      <!-- Empty state -->
+      <div class="cart-empty" id="cart-empty">
+        <div class="empty-icon">🛒</div>
+        <p class="empty-msg">Your cart is empty.<br>Pick something delicious!</p>
+      </div>
+
+      <!-- Cart items -->
+      <div class="cart-items" id="cart-items" style="display:none"></div>
+
+      <!-- Token reveal (after payment) -->
+      <div class="token-reveal" id="token-reveal">
+        <p class="token-label">Your Order Token</p>
+        <div class="token-number" id="token-number">#TK-000</div>
+        <p class="token-hint">Show this to collect your order</p>
+      </div>
+
+      <!-- Bill -->
+      <div class="bill-box" id="bill-box" style="display:none">
+        <div class="bill-row"><span>Subtotal</span><span id="bill-subtotal">₹0</span></div>
+        <div class="bill-row"><span>GST (5%)</span><span id="bill-gst">₹0</span></div>
+        <div class="bill-divider"></div>
+        <div class="bill-total"><span>Total</span><span id="bill-total">₹0</span></div>
+      </div>
+
+      <!-- Pay button -->
+      <button class="pay-btn" id="pay-btn" onclick="processPayment()">
+        Confirm &amp; Pay
+      </button>
+    </div>
+
+  </div>
+
+  <script>
+    // ── Menu Data ──
+    const MENU = [
+      { id:'m1', name:'Chicken Biryani',  emoji:'🍛', desc:'Aromatic basmati with tender chicken',  price:180, cat:'main',    avail:true  },
+      { id:'m2', name:'Paneer Tikka',     emoji:'🧀', desc:'Chargrilled cottage cheese skewers',    price:140, cat:'main',    avail:true  },
+      { id:'m3', name:'Dal Makhani',      emoji:'🫕', desc:'Slow-cooked black lentils in cream',    price:120, cat:'main',    avail:true  },
+      { id:'m4', name:'Butter Naan',      emoji:'🫓', desc:'Tandoor-baked, brushed with butter',    price:40,  cat:'bread',   avail:true  },
+      { id:'m5', name:'Garlic Roti',      emoji:'🥙', desc:'Whole wheat with garlic & herbs',       price:30,  cat:'bread',   avail:false },
+      { id:'m6', name:'Mango Lassi',      emoji:'🥭', desc:'Thick chilled mango yoghurt drink',     price:80,  cat:'drinks',  avail:true  },
+      { id:'m7', name:'Masala Chai',      emoji:'☕', desc:'Spiced milk tea, freshly brewed',       price:40,  cat:'drinks',  avail:true  },
+      { id:'m8', name:'Gulab Jamun',      emoji:'🍮', desc:'Soft dumplings in rose sugar syrup',    price:60,  cat:'dessert', avail:true  },
+      { id:'m9', name:'Kulfi Falooda',    emoji:'🍦', desc:'Traditional Indian ice cream dessert',  price:90,  cat:'dessert', avail:true  },
+    ];
+
+    let cart   = {};    // { id: item }
+    let paid   = false;
+    let activeFilter = 'all';
+
+    // ── Render Menu ──
+    function renderMenu() {
+      const grid = document.getElementById('menu-grid');
+      const items = activeFilter === 'all' ? MENU : MENU.filter(i => i.cat === activeFilter);
+      grid.innerHTML = items.map((item, idx) => `
+        <div class="menu-card ${cart[item.id] ? 'in-cart' : ''} ${!item.avail ? 'unavailable' : ''}"
+             id="card-${item.id}"
+             style="animation-delay:${idx * 0.05}s"
+             onclick="toggleCart('${item.id}')">
+          <div class="check-overlay">✓</div>
+          <span class="card-emoji">${item.emoji}</span>
+          <p class="card-name">${item.name}</p>
+          <p class="card-desc">${item.desc}</p>
+          <div class="card-footer">
+            <span class="card-price">₹${item.price}</span>
+            <span class="avail-badge ${!item.avail ? 'out' : ''}">${item.avail ? 'Available' : 'Sold Out'}</span>
+          </div>
+        </div>
+      `).join('');
+    }
+
+    // ── Filter ──
+    function filterMenu(cat, btn) {
+      activeFilter = cat;
+      document.querySelectorAll('.filter-btn').forEach(b => b.classList.remove('active'));
+      btn.classList.add('active');
+      renderMenu();
+    }
+
+    // ── Toggle Cart ──
+    function toggleCart(id) {
+      if (paid) return;
+      const item = MENU.find(i => i.id === id);
+      if (!item || !item.avail) return;
+      if (cart[id]) delete cart[id];
+      else cart[id] = item;
+      renderMenu();
+      renderCart();
+    }
+
+    // ── Render Cart ──
+    function renderCart() {
+      const keys = Object.keys(cart);
+      const emptyEl   = document.getElementById('cart-empty');
+      const itemsEl   = document.getElementById('cart-items');
+      const billEl    = document.getElementById('bill-box');
+      const countEl   = document.getElementById('cart-count');
+      const payBtn    = document.getElementById('pay-btn');
+
+      countEl.textContent = `${keys.length} item${keys.length !== 1 ? 's' : ''}`;
+
+      if (!keys.length) {
+        emptyEl.style.display = 'flex';
+        itemsEl.style.display = 'none';
+        billEl.style.display  = 'none';
+        if (!paid) payBtn.textContent = 'Confirm & Pay';
+        return;
+      }
+
+      emptyEl.style.display = 'none';
+      itemsEl.style.display = 'block';
+      billEl.style.display  = 'block';
+
+      let subtotal = 0;
+      itemsEl.innerHTML = keys.map(k => {
+        subtotal += cart[k].price;
+        return `
+          <div class="cart-line">
+            <div class="cart-line-left">
+              <span class="cart-line-emoji">${cart[k].emoji}</span>
+              <span class="cart-line-name">${cart[k].name}</span>
+            </div>
+            <div style="display:flex;align-items:center">
+              <span class="cart-line-price">₹${cart[k].price}</span>
+              ${!paid ? `<button class="remove-btn" onclick="removeItem('${k}')">✕</button>` : ''}
+            </div>
+          </div>`;
+      }).join('');
+
+      const gst   = Math.round(subtotal * 0.05);
+      const total = subtotal + gst;
+      document.getElementById('bill-subtotal').textContent = `₹${subtotal}`;
+      document.getElementById('bill-gst').textContent      = `₹${gst}`;
+      document.getElementById('bill-total').textContent    = `₹${total}`;
+    }
+
+    // ── Remove item ──
+    function removeItem(id) {
+      if (paid) return;
+      delete cart[id];
+      renderMenu();
+      renderCart();
+    }
+
+    // ── Payment ──
+    function processPayment() {
+      if (paid || !Object.keys(cart).length) return;
+      paid = true;
+
+      // Generate token
+      const token = '#TK-' + String(Math.floor(Math.random() * 900) + 100);
+
+      // Update topbar chip
+      const chip = document.getElementById('token-chip');
+      chip.textContent = token;
+      chip.classList.add('visible');
+
+      // Show token reveal card
+      document.getElementById('token-number').textContent = token;
+      document.getElementById('token-reveal').classList.add('show');
+
+      // Disable pay button
+      const btn = document.getElementById('pay-btn');
+      btn.textContent = '✓ Order Placed';
+      btn.disabled = true;
+
+      // Re-render cart (removes ✕ buttons)
+      renderCart();
+
+      // Freeze menu cards
+      document.querySelectorAll('.menu-card:not(.unavailable)').forEach(c => {
+        c.style.pointerEvents = 'none';
+        if (!c.classList.contains('in-cart')) c.style.opacity = '0.4';
+      });
+
+      // Toast
+      showToast(`Order confirmed! Your token is ${token}`);
+
+      // Send to Flask
+      fetch('/order', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ token, items: Object.keys(cart) })
+      }).catch(() => {});
+    }
+
+    // ── Toast ──
+    function showToast(msg) {
+      const t = document.getElementById('toast');
+      document.getElementById('toast-msg').textContent = msg;
+      t.classList.add('show');
+      setTimeout(() => t.classList.remove('show'), 4000);
+    }
+
+    // ── Init ──
+    renderMenu();
+    renderCart();
+  </script>
+</body>
+</html>

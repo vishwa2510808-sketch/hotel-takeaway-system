@@ -1,0 +1,563 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8"/>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>Manager — TakeAway</title>
+  <link href="https://fonts.googleapis.com/css2?family=Playfair+Display:ital,wght@0,600;0,700;1,600&family=DM+Sans:wght@400;500&display=swap" rel="stylesheet"/>
+
+  <style>
+    :root {
+      --gold:       #c8922a;
+      --gold-light: #f5d485;
+      --gold-dim:   rgba(200,146,42,0.15);
+      --bg:         #0f0b05;
+      --bg-card:    #1a1409;
+      --bg-card2:   #221b0c;
+      --text:       #f5ead8;
+      --text-muted: #8a7050;
+      --border:     rgba(200,146,42,0.2);
+      --green:      #4caf50;
+      --red:        #e53935;
+      --blue:       #5b8fd4;
+    }
+
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      background: var(--bg);
+      color: var(--text);
+      font-family: 'DM Sans', sans-serif;
+      min-height: 100vh;
+    }
+    body::before {
+      content: '';
+      position: fixed; inset: 0;
+      background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 200 200' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.75' numOctaves='4' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+      opacity: 0.035; pointer-events: none; z-index: 0;
+    }
+
+    /* ── Topbar ── */
+    .topbar {
+      position: sticky; top: 0; z-index: 100;
+      background: rgba(15,11,5,0.92);
+      backdrop-filter: blur(12px);
+      border-bottom: 0.5px solid var(--border);
+      padding: 14px 28px;
+      display: flex; align-items: center; justify-content: space-between;
+      animation: fadeDown 0.5s ease both;
+    }
+    .back-link { font-size: 13px; color: var(--text-muted); text-decoration: none; display: flex; align-items: center; gap: 6px; transition: color 0.2s; }
+    .back-link:hover { color: var(--gold); }
+    .topbar-center {
+      display: flex; align-items: center; gap: 10px;
+    }
+    .topbar-title { font-family: 'Playfair Display', serif; font-size: 17px; color: var(--gold-light); }
+    .live-dot {
+      width: 8px; height: 8px; border-radius: 50%; background: var(--green);
+      animation: livePulse 1.8s ease infinite;
+    }
+    .refresh-btn {
+      font-size: 12px; color: var(--text-muted); background: none;
+      border: 0.5px solid var(--border); border-radius: 20px;
+      padding: 5px 12px; cursor: pointer; font-family: 'DM Sans', sans-serif;
+      transition: all 0.2s;
+    }
+    .refresh-btn:hover { color: var(--gold); border-color: var(--gold); }
+
+    /* ── Toast ── */
+    .toast {
+      position: fixed; top: 72px; left: 50%; transform: translateX(-50%) translateY(-16px);
+      border-radius: 12px; padding: 11px 20px;
+      font-size: 13px; display: flex; align-items: center; gap: 10px;
+      opacity: 0; pointer-events: none;
+      transition: all 0.3s ease; z-index: 200; white-space: nowrap;
+    }
+    .toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
+    .toast.green { background: #1a2e1a; border: 1px solid rgba(76,175,80,0.4); color: #a5d6a7; }
+    .toast.gold  { background: #2a1e06; border: 1px solid rgba(200,146,42,0.4); color: var(--gold-light); }
+
+    /* ── Page wrapper ── */
+    .page {
+      position: relative; z-index: 1;
+      max-width: 1100px; margin: 0 auto;
+      padding: 32px 28px 60px;
+    }
+
+    /* ── Stat cards ── */
+    .stats-row {
+      display: grid;
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+      gap: 12px; margin-bottom: 32px;
+      animation: fadeUp 0.55s ease 0.05s both;
+    }
+    .stat-card {
+      background: var(--bg-card);
+      border: 0.5px solid var(--border);
+      border-radius: 14px; padding: 18px 16px;
+      position: relative; overflow: hidden;
+    }
+    .stat-card::before {
+      content: ''; position: absolute; top: -20px; right: -20px;
+      width: 80px; height: 80px; border-radius: 50%;
+      opacity: 0.07;
+    }
+    .stat-card.s-total::before  { background: var(--gold); }
+    .stat-card.s-pending::before{ background: #f59e0b; }
+    .stat-card.s-priority::before{ background: var(--red); }
+    .stat-card.s-ready::before  { background: var(--green); }
+    .stat-label { font-size: 11px; letter-spacing: 0.1em; text-transform: uppercase; color: var(--text-muted); margin-bottom: 8px; }
+    .stat-num   { font-family: 'Playfair Display', serif; font-size: 34px; font-weight: 700; color: var(--text); }
+    .stat-card.s-pending  .stat-num { color: #f5c842; }
+    .stat-card.s-priority .stat-num { color: #ef9a9a; }
+    .stat-card.s-ready    .stat-num { color: #81c784; }
+
+    /* ── Tab nav ── */
+    .tabs {
+      display: flex; gap: 4px;
+      background: var(--bg-card); border: 0.5px solid var(--border);
+      border-radius: 12px; padding: 4px;
+      margin-bottom: 24px; width: fit-content;
+      animation: fadeUp 0.55s ease 0.1s both;
+    }
+    .tab-btn {
+      padding: 8px 20px; border-radius: 9px; font-size: 13px; font-weight: 500;
+      border: none; background: transparent;
+      color: var(--text-muted); cursor: pointer; font-family: 'DM Sans', sans-serif;
+      transition: all 0.2s;
+    }
+    .tab-btn.active { background: var(--gold-dim); color: var(--gold-light); border: 0.5px solid var(--border); }
+
+    /* ── Tab panels ── */
+    .tab-panel { display: none; animation: fadeUp 0.35s ease both; }
+    .tab-panel.active { display: block; }
+
+    /* ── Order cards ── */
+    .orders-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(300px, 1fr));
+      gap: 14px;
+    }
+    .order-card {
+      background: var(--bg-card);
+      border: 1px solid var(--border);
+      border-radius: 16px; padding: 18px;
+      transition: border-color 0.25s;
+      position: relative; overflow: hidden;
+    }
+    .order-card.priority { border-color: rgba(229,57,53,0.4); }
+    .order-card.priority::before {
+      content: ''; position: absolute; top: 0; left: 0; right: 0; height: 2px;
+      background: linear-gradient(90deg, var(--red), transparent);
+    }
+    .order-card.done { border-color: rgba(76,175,80,0.35); opacity: 0.7; }
+
+    .order-top { display: flex; justify-content: space-between; align-items: flex-start; margin-bottom: 12px; }
+    .order-token { font-family: 'Playfair Display', serif; font-size: 19px; color: var(--text); }
+    .order-time  { font-size: 11px; color: var(--text-muted); margin-top: 2px; }
+
+    /* Priority badge */
+    .priority-badge {
+      display: flex; align-items: center; gap: 5px;
+      background: rgba(229,57,53,0.1); border: 0.5px solid rgba(229,57,53,0.35);
+      border-radius: 20px; padding: 4px 10px;
+      font-size: 11px; font-weight: 500; color: #ef9a9a;
+    }
+    .pulse-dot {
+      width: 6px; height: 6px; border-radius: 50%;
+      background: var(--red); flex-shrink: 0;
+      animation: livePulse 1.4s ease infinite;
+    }
+    .normal-badge {
+      font-size: 11px; color: var(--text-muted);
+      background: rgba(255,255,255,0.05); border: 0.5px solid var(--border);
+      border-radius: 20px; padding: 4px 10px;
+    }
+    .done-badge {
+      font-size: 11px; color: #81c784;
+      background: rgba(76,175,80,0.1); border: 0.5px solid rgba(76,175,80,0.3);
+      border-radius: 20px; padding: 4px 10px;
+    }
+
+    /* Items list */
+    .order-items-list {
+      display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 14px;
+    }
+    .item-pill {
+      background: var(--bg-card2); border: 0.5px solid var(--border);
+      border-radius: 8px; padding: 4px 10px;
+      font-size: 12px; color: var(--text-muted);
+    }
+    .order-meta { display: flex; justify-content: space-between; align-items: center; }
+    .order-total { font-size: 14px; font-weight: 500; color: var(--gold); }
+    .order-item-count { font-size: 12px; color: var(--text-muted); }
+
+    /* Ready button */
+    .ready-btn {
+      margin-top: 14px; width: 100%;
+      padding: 11px; border-radius: 10px;
+      background: transparent;
+      border: 1px solid rgba(76,175,80,0.4);
+      color: #81c784; font-size: 13px; font-weight: 500;
+      font-family: 'DM Sans', sans-serif; cursor: pointer;
+      transition: all 0.25s;
+    }
+    .ready-btn:hover { background: rgba(76,175,80,0.12); border-color: var(--green); }
+    .ready-btn.notified { background: rgba(76,175,80,0.15); border-color: var(--green); color: var(--green); cursor: default; }
+
+    /* ── Item-wise table ── */
+    .items-table-wrap { overflow-x: auto; }
+    .items-table {
+      width: 100%; border-collapse: collapse;
+      font-size: 13px;
+    }
+    .items-table th {
+      text-align: left; padding: 10px 14px;
+      font-size: 10px; letter-spacing: 0.12em; text-transform: uppercase;
+      color: var(--text-muted); border-bottom: 0.5px solid var(--border);
+      font-weight: 500;
+    }
+    .items-table td {
+      padding: 14px; border-bottom: 0.5px solid rgba(200,146,42,0.08);
+      color: var(--text); vertical-align: middle;
+    }
+    .items-table tr:hover td { background: rgba(200,146,42,0.04); }
+    .stock-toggle-wrap { display: flex; align-items: center; gap: 10px; }
+    .toggle {
+      width: 40px; height: 22px; border-radius: 11px;
+      background: var(--green); position: relative; cursor: pointer;
+      transition: background 0.25s; flex-shrink: 0; border: none;
+    }
+    .toggle.off { background: rgba(255,255,255,0.12); }
+    .toggle::after {
+      content: ''; position: absolute;
+      width: 16px; height: 16px; border-radius: 50%; background: #fff;
+      top: 3px; left: 3px; transition: left 0.25s;
+    }
+    .toggle:not(.off)::after { left: 21px; }
+    .stock-label { font-size: 12px; }
+    .stock-label.avail { color: #81c784; }
+    .stock-label.unavail { color: var(--text-muted); }
+    .demand-bar-wrap { display: flex; align-items: center; gap: 8px; }
+    .demand-bar {
+      height: 4px; border-radius: 2px; background: var(--gold);
+      transition: width 0.4s ease;
+    }
+    .demand-num { font-size: 12px; color: var(--text-muted); }
+
+    /* ── Keyframes ── */
+    @keyframes fadeUp   { from { opacity: 0; transform: translateY(16px); } to { opacity: 1; transform: translateY(0); } }
+    @keyframes fadeDown { from { opacity: 0; transform: translateY(-14px); } to { opacity: 1; transform: translateY(0); } }
+    @keyframes livePulse{ 0%,100%{opacity:1;transform:scale(1)} 50%{opacity:0.5;transform:scale(1.5)} }
+
+    /* ── Responsive ── */
+    @media (max-width: 640px) {
+      .stats-row { grid-template-columns: repeat(2, 1fr); }
+      .page { padding: 20px 16px 60px; }
+    }
+  </style>
+</head>
+<body>
+
+  <!-- Toast -->
+  <div class="toast green" id="toast"><span id="toast-msg"></span></div>
+
+  <!-- Topbar -->
+  <div class="topbar">
+    <a href="/" class="back-link">← Back</a>
+    <div class="topbar-center">
+      <div class="live-dot"></div>
+      <div class="topbar-title">Manager Dashboard</div>
+    </div>
+    <button class="refresh-btn" onclick="refreshOrders()">↻ Refresh</button>
+  </div>
+
+  <div class="page">
+
+    <!-- Stats Row -->
+    <div class="stats-row" id="stats-row">
+      <!-- Populated by JS -->
+    </div>
+
+    <!-- Tabs -->
+    <div class="tabs">
+      <button class="tab-btn active" onclick="switchTab('orders', this)">Order-wise</button>
+      <button class="tab-btn" onclick="switchTab('items', this)">Item-wise</button>
+      <button class="tab-btn" onclick="switchTab('stock', this)">Stock Control</button>
+    </div>
+
+    <!-- ── ORDER-WISE PANEL ── -->
+    <div class="tab-panel active" id="panel-orders">
+      <div class="orders-grid" id="orders-grid">
+        <!-- Populated by JS -->
+      </div>
+    </div>
+
+    <!-- ── ITEM-WISE PANEL ── -->
+    <div class="tab-panel" id="panel-items">
+      <div class="items-table-wrap">
+        <table class="items-table" id="items-table">
+          <thead>
+            <tr>
+              <th>Item</th>
+              <th>Orders</th>
+              <th>Demand</th>
+              <th>Revenue</th>
+              <th>Status</th>
+            </tr>
+          </thead>
+          <tbody id="items-tbody">
+            <!-- Populated by JS -->
+          </tbody>
+        </table>
+      </div>
+    </div>
+
+    <!-- ── STOCK CONTROL PANEL ── -->
+    <div class="tab-panel" id="panel-stock">
+      <div class="items-table-wrap">
+        <table class="items-table">
+          <thead>
+            <tr>
+              <th>Item</th>
+              <th>Category</th>
+              <th>Price</th>
+              <th>Availability</th>
+            </tr>
+          </thead>
+          <tbody id="stock-tbody">
+            <!-- Populated by JS -->
+          </tbody>
+        </table>
+      </div>
+    </div>
+
+  </div>
+
+  <script>
+    // ── Mock Data ──
+    const MENU_ITEMS = [
+      { id:'m1', name:'Chicken Biryani', emoji:'🍛', price:180, cat:'Main Course', avail:true  },
+      { id:'m2', name:'Paneer Tikka',    emoji:'🧀', price:140, cat:'Main Course', avail:true  },
+      { id:'m3', name:'Dal Makhani',     emoji:'🫕', price:120, cat:'Main Course', avail:true  },
+      { id:'m4', name:'Butter Naan',     emoji:'🫓', price:40,  cat:'Bread',       avail:true  },
+      { id:'m5', name:'Garlic Roti',     emoji:'🥙', price:30,  cat:'Bread',       avail:false },
+      { id:'m6', name:'Mango Lassi',     emoji:'🥭', price:80,  cat:'Drinks',      avail:true  },
+      { id:'m7', name:'Masala Chai',     emoji:'☕', price:40,  cat:'Drinks',      avail:true  },
+      { id:'m8', name:'Gulab Jamun',     emoji:'🍮', price:60,  cat:'Dessert',     avail:true  },
+      { id:'m9', name:'Kulfi Falooda',   emoji:'🍦', price:90,  cat:'Dessert',     avail:true  },
+    ];
+
+    let orders = [
+      { token:'#TK-041', items:['m2','m4','m4'], time:'2 min ago',  status:'pending'  },
+      { token:'#TK-042', items:['m1','m6','m3','m4','m7','m8'], time:'5 min ago',  status:'pending'  },
+      { token:'#TK-043', items:['m8','m9'], time:'8 min ago',  status:'pending'  },
+      { token:'#TK-044', items:['m1','m3','m6'], time:'11 min ago', status:'ready'    },
+      { token:'#TK-045', items:['m7'], time:'14 min ago', status:'pending'  },
+      { token:'#TK-046', items:['m2','m4'], time:'18 min ago', status:'ready'    },
+    ];
+
+    // ── Stats ──
+    function renderStats() {
+      const total    = orders.length;
+      const pending  = orders.filter(o => o.status === 'pending').length;
+      const priority = orders.filter(o => o.status === 'pending' && o.items.length <= 3).length;
+      const ready    = orders.filter(o => o.status === 'ready').length;
+
+      document.getElementById('stats-row').innerHTML = `
+        <div class="stat-card s-total">
+          <div class="stat-label">Total Orders</div>
+          <div class="stat-num">${total}</div>
+        </div>
+        <div class="stat-card s-pending">
+          <div class="stat-label">Pending</div>
+          <div class="stat-num">${pending}</div>
+        </div>
+        <div class="stat-card s-priority">
+          <div class="stat-label">High Priority</div>
+          <div class="stat-num">${priority}</div>
+        </div>
+        <div class="stat-card s-ready">
+          <div class="stat-label">Ready</div>
+          <div class="stat-num">${ready}</div>
+        </div>
+      `;
+    }
+
+    // ── Order cards ──
+    function renderOrders() {
+      const grid = document.getElementById('orders-grid');
+      const sorted = [...orders].sort((a,b) => {
+        if (a.status === 'ready' && b.status !== 'ready') return 1;
+        if (a.status !== 'ready' && b.status === 'ready') return -1;
+        return a.items.length - b.items.length;
+      });
+
+      grid.innerHTML = sorted.map(order => {
+        const isPriority = order.items.length <= 3 && order.status === 'pending';
+        const isDone     = order.status === 'ready';
+        const itemNames  = [...new Set(order.items)].map(id => {
+          const m = MENU_ITEMS.find(i => i.id === id);
+          const qty = order.items.filter(x => x === id).length;
+          return `<span class="item-pill">${m ? m.emoji : ''} ${m ? m.name : id}${qty > 1 ? ' ×'+qty : ''}</span>`;
+        }).join('');
+        const total = order.items.reduce((s,id) => {
+          const m = MENU_ITEMS.find(i => i.id === id);
+          return s + (m ? m.price : 0);
+        }, 0);
+        const gst = Math.round(total * 0.05);
+
+        return `
+          <div class="order-card ${isPriority ? 'priority' : ''} ${isDone ? 'done' : ''}" id="ocard-${order.token.replace('#','')}">
+            <div class="order-top">
+              <div>
+                <div class="order-token">${order.token}</div>
+                <div class="order-time">${order.time}</div>
+              </div>
+              ${isPriority
+                ? `<div class="priority-badge"><div class="pulse-dot"></div>High Priority</div>`
+                : isDone
+                  ? `<div class="done-badge">✓ Ready</div>`
+                  : `<div class="normal-badge">Normal</div>`
+              }
+            </div>
+            <div class="order-items-list">${itemNames}</div>
+            <div class="order-meta">
+              <span class="order-item-count">${order.items.length} item${order.items.length !== 1 ? 's' : ''}</span>
+              <span class="order-total">₹${total + gst} <span style="font-size:11px;color:var(--text-muted)">incl. GST</span></span>
+            </div>
+            ${!isDone ? `<button class="ready-btn" onclick="markReady('${order.token}', this)">Notify Customer — Order Ready</button>` : ''}
+          </div>`;
+      }).join('');
+    }
+
+    // ── Mark Ready ──
+    function markReady(token, btn) {
+      const order = orders.find(o => o.token === token);
+      if (!order) return;
+      order.status = 'ready';
+      btn.textContent = '✓ Customer Notified';
+      btn.classList.add('notified');
+      btn.disabled = true;
+      renderStats();
+
+      // Flash green on card
+      const card = document.getElementById('ocard-' + token.replace('#',''));
+      if (card) {
+        card.style.borderColor = 'rgba(76,175,80,0.5)';
+        card.classList.remove('priority');
+      }
+
+      showToast(`${token} — Customer has been notified!`, 'green');
+
+      // Flask call
+      fetch('/update_status', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ token, status: 'ready' })
+      }).catch(() => {});
+    }
+
+    // ── Item-wise table ──
+    function renderItemsTable() {
+      const counts = {};
+      orders.forEach(o => o.items.forEach(id => { counts[id] = (counts[id] || 0) + 1; }));
+      const maxCount = Math.max(...Object.values(counts), 1);
+
+      document.getElementById('items-tbody').innerHTML = MENU_ITEMS.map(item => {
+        const count = counts[item.id] || 0;
+        const rev   = count * item.price;
+        const pct   = Math.round((count / maxCount) * 100);
+        return `
+          <tr>
+            <td>${item.emoji} ${item.name}</td>
+            <td>${count}</td>
+            <td>
+              <div class="demand-bar-wrap">
+                <div class="demand-bar" style="width:${pct}px; max-width:120px"></div>
+                <span class="demand-num">${count}x</span>
+              </div>
+            </td>
+            <td style="color:var(--gold)">₹${rev}</td>
+            <td>
+              <span style="font-size:12px;color:${item.avail ? '#81c784':'#ef9a9a'}">
+                ${item.avail ? '● Available' : '○ Unavailable'}
+              </span>
+            </td>
+          </tr>`;
+      }).join('');
+    }
+
+    // ── Stock control ──
+    function renderStock() {
+      document.getElementById('stock-tbody').innerHTML = MENU_ITEMS.map(item => `
+        <tr>
+          <td>${item.emoji} &nbsp;${item.name}</td>
+          <td style="color:var(--text-muted)">${item.cat}</td>
+          <td style="color:var(--gold)">₹${item.price}</td>
+          <td>
+            <div class="stock-toggle-wrap">
+              <button class="toggle ${item.avail ? '' : 'off'}"
+                      id="tog-${item.id}"
+                      onclick="toggleStock('${item.id}')">
+              </button>
+              <span class="stock-label ${item.avail ? 'avail' : 'unavail'}" id="lbl-${item.id}">
+                ${item.avail ? 'Available' : 'Unavailable'}
+              </span>
+            </div>
+          </td>
+        </tr>
+      `).join('');
+    }
+
+    // ── Toggle Stock ──
+    function toggleStock(id) {
+      const item = MENU_ITEMS.find(i => i.id === id);
+      if (!item) return;
+      item.avail = !item.avail;
+
+      const tog = document.getElementById('tog-' + id);
+      const lbl = document.getElementById('lbl-' + id);
+      tog.classList.toggle('off', !item.avail);
+      lbl.textContent  = item.avail ? 'Available' : 'Unavailable';
+      lbl.className    = `stock-label ${item.avail ? 'avail' : 'unavail'}`;
+
+      showToast(`${item.emoji} ${item.name} marked ${item.avail ? 'Available' : 'Unavailable'}`, 'gold');
+
+      fetch('/update_stock', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ id, avail: item.avail })
+      }).catch(() => {});
+    }
+
+    // ── Tab switch ──
+    function switchTab(name, btn) {
+      document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
+      document.querySelectorAll('.tab-panel').forEach(p => p.classList.remove('active'));
+      btn.classList.add('active');
+      document.getElementById('panel-' + name).classList.add('active');
+    }
+
+    // ── Refresh ──
+    function refreshOrders() {
+      fetch('/manager_view')
+        .then(r => r.json())
+        .then(data => { if (data.orders) orders = data.orders; renderAll(); showToast('Orders refreshed', 'gold'); })
+        .catch(() => { showToast('Using local data (Flask not connected)', 'gold'); });
+    }
+
+    // ── Toast ──
+    function showToast(msg, type='green') {
+      const t = document.getElementById('toast');
+      document.getElementById('toast-msg').textContent = msg;
+      t.className = `toast ${type} show`;
+      setTimeout(() => t.classList.remove('show'), 3500);
+    }
+
+    // ── Init ──
+    function renderAll() { renderStats(); renderOrders(); renderItemsTable(); renderStock(); }
+    renderAll();
+  </script>
+</body>
+</html>

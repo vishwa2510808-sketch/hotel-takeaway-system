@@ -1,0 +1,324 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>TakeAway — Hotel Order System</title>
+  <link href="https://fonts.googleapis.com/css2?family=Playfair+Display:ital,wght@0,600;0,700;1,600&family=DM+Sans:wght@400;500&display=swap" rel="stylesheet"/>
+
+  <style>
+    /* ── CSS Variables ── */
+    
+    :root {
+      --gold:        #c8922a;
+      --gold-light:  #f5d485;
+      --gold-dim:    rgba(200,146,42,0.18);
+      --bg:          #0f0b05;
+      --bg-card:     #1a1409;
+      --bg-card2:    #221b0c;
+      --text:        #f5ead8;
+      --text-muted:  #8a7050;
+      --border:      rgba(200,146,42,0.2);
+    }
+
+    /* ── Reset ── */
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    /* ── Body ── */
+    body {
+      background: var(--bg);
+      color: var(--text);
+      font-family: 'DM Sans', sans-serif;
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      overflow-x: hidden;
+      position: relative;
+    }
+
+    /* ── Grain overlay ── */
+    body::before {
+      content: '';
+      position: fixed;
+      inset: 0;
+      background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 200 200' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.75' numOctaves='4' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+      opacity: 0.035;
+      pointer-events: none;
+      z-index: 0;
+    }
+
+    /* ── Radial glow behind hero ── */
+    body::after {
+      content: '';
+      position: fixed;
+      top: -120px;
+      left: 50%;
+      transform: translateX(-50%);
+      width: 700px;
+      height: 500px;
+      background: radial-gradient(ellipse, rgba(200,146,42,0.12) 0%, transparent 70%);
+      pointer-events: none;
+      z-index: 0;
+    }
+
+    /* ── Main wrapper ── */
+    .wrapper {
+      position: relative;
+      z-index: 1;
+      width: 100%;
+      max-width: 480px;
+      padding: 24px 20px 40px;
+      animation: fadeUp 0.7s ease both;
+    }
+
+    /* ── Top bar ── */
+    .topbar {
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      margin-bottom: 48px;
+      animation: fadeUp 0.5s ease both;
+    }
+    .logo-mark {
+      width: 36px; height: 36px;
+      border: 1.5px solid var(--gold);
+      border-radius: 8px;
+      display: flex; align-items: center; justify-content: center;
+      font-size: 18px;
+      margin-right: 10px;
+      color: var(--gold);
+    }
+    .logo-text {
+      font-family: 'Playfair Display', serif;
+      font-size: 20px;
+      color: var(--gold-light);
+      letter-spacing: 0.02em;
+    }
+    .logo-text span { color: var(--text-muted); font-style: italic; font-size: 15px; margin-left: 6px; }
+
+    /* ── Hero block ── */
+    .hero {
+      text-align: center;
+      margin-bottom: 44px;
+      animation: fadeUp 0.65s ease 0.1s both;
+    }
+    .hero-eyebrow {
+      font-size: 11px;
+      letter-spacing: 0.18em;
+      text-transform: uppercase;
+      color: var(--gold);
+      margin-bottom: 14px;
+    }
+    .hero-title {
+      font-family: 'Playfair Display', serif;
+      font-size: clamp(32px, 8vw, 46px);
+      font-weight: 700;
+      line-height: 1.15;
+      color: var(--text);
+      margin-bottom: 14px;
+    }
+    .hero-title em {
+      font-style: italic;
+      color: var(--gold-light);
+    }
+    .hero-sub {
+      font-size: 14px;
+      color: var(--text-muted);
+      line-height: 1.7;
+      max-width: 320px;
+      margin: 0 auto;
+    }
+
+    /* ── Divider ── */
+    .divider {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      margin-bottom: 28px;
+      animation: fadeUp 0.65s ease 0.2s both;
+    }
+    .divider::before, .divider::after {
+      content: '';
+      flex: 1;
+      height: 0.5px;
+      background: var(--border);
+    }
+    .divider span { font-size: 11px; color: var(--text-muted); letter-spacing: 0.12em; text-transform: uppercase; }
+
+    /* ── Portal cards ── */
+    .portals {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 14px;
+      animation: fadeUp 0.65s ease 0.3s both;
+    }
+
+    .portal {
+      background: var(--bg-card);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      padding: 28px 20px 24px;
+      text-align: center;
+      text-decoration: none;
+      color: inherit;
+      cursor: pointer;
+      position: relative;
+      overflow: hidden;
+      transition: transform 0.25s ease, border-color 0.25s ease, box-shadow 0.25s ease;
+      display: block;
+    }
+    .portal::before {
+      content: '';
+      position: absolute;
+      inset: 0;
+      opacity: 0;
+      transition: opacity 0.3s ease;
+    }
+    .portal-customer::before { background: radial-gradient(circle at 50% 0%, rgba(200,146,42,0.15), transparent 70%); }
+    .portal-manager::before  { background: radial-gradient(circle at 50% 0%, rgba(80,120,180,0.12), transparent 70%); }
+    .portal:hover { transform: translateY(-4px); }
+    .portal-customer:hover { border-color: var(--gold); box-shadow: 0 8px 32px rgba(200,146,42,0.15); }
+    .portal-manager:hover  { border-color: rgba(80,120,180,0.5); box-shadow: 0 8px 32px rgba(80,120,180,0.12); }
+    .portal:hover::before { opacity: 1; }
+
+    .portal-icon-wrap {
+      width: 54px; height: 54px;
+      border-radius: 14px;
+      display: flex; align-items: center; justify-content: center;
+      font-size: 24px;
+      margin: 0 auto 16px;
+      position: relative;
+      z-index: 1;
+    }
+    .portal-customer .portal-icon-wrap { background: rgba(200,146,42,0.12); border: 1px solid rgba(200,146,42,0.25); }
+    .portal-manager  .portal-icon-wrap { background: rgba(80,120,180,0.12); border: 1px solid rgba(80,120,180,0.25); }
+
+    .portal-name {
+      font-family: 'Playfair Display', serif;
+      font-size: 17px;
+      font-weight: 600;
+      color: var(--text);
+      margin-bottom: 6px;
+      position: relative; z-index: 1;
+    }
+    .portal-desc {
+      font-size: 12px;
+      color: var(--text-muted);
+      line-height: 1.5;
+      position: relative; z-index: 1;
+    }
+    .portal-arrow {
+      display: inline-block;
+      margin-top: 16px;
+      font-size: 18px;
+      opacity: 0;
+      transform: translateX(-6px);
+      transition: opacity 0.25s, transform 0.25s;
+      position: relative; z-index: 1;
+    }
+    .portal-customer .portal-arrow { color: var(--gold); }
+    .portal-manager  .portal-arrow { color: #6a9fd8; }
+    .portal:hover .portal-arrow { opacity: 1; transform: translateX(0); }
+
+    /* ── Footer note ── */
+    .footnote {
+      text-align: center;
+      font-size: 11px;
+      color: var(--text-muted);
+      margin-top: 36px;
+      letter-spacing: 0.04em;
+      animation: fadeUp 0.65s ease 0.45s both;
+    }
+    .footnote span { color: var(--gold); }
+
+    /* ── Decorative dots ── */
+    .dots {
+      position: fixed;
+      bottom: 30px;
+      left: 50%;
+      transform: translateX(-50%);
+      display: flex; gap: 6px;
+      z-index: 1;
+    }
+    .dot {
+      width: 4px; height: 4px;
+      border-radius: 50%;
+      background: var(--border);
+      animation: pulse 2.4s ease infinite;
+    }
+    .dot:nth-child(2) { animation-delay: 0.4s; }
+    .dot:nth-child(3) { animation-delay: 0.8s; }
+
+    /* ── Keyframes ── */
+    @keyframes fadeUp {
+      from { opacity: 0; transform: translateY(20px); }
+      to   { opacity: 1; transform: translateY(0); }
+    }
+    @keyframes pulse {
+      0%, 100% { opacity: 0.3; transform: scale(1); }
+      50%       { opacity: 1;   transform: scale(1.5); }
+    }
+
+    /* ── Responsive ── */
+    @media (max-width: 400px) {
+      .portals { grid-template-columns: 1fr; }
+    }
+  </style>
+</head>
+<body>
+
+  <div class="wrapper">
+
+    <!-- Top Logo Bar -->
+    <div class="topbar">
+      <div class="logo-mark">&#9670;</div>
+      <div class="logo-text">TakeAway <span>by Hotel</span></div>
+    </div>
+
+    <!-- Hero -->
+    <div class="hero">
+      <p class="hero-eyebrow">Welcome</p>
+      <h1 class="hero-title">Order & Track,<br><em>Effortlessly.</em></h1>
+      <p class="hero-sub">
+        Skip the wait. Browse our menu, place your order, and get notified the moment it's ready.
+      </p>
+    </div>
+
+    <!-- Divider -->
+    <div class="divider"><span>Choose your portal</span></div>
+
+    <!-- Portal Cards -->
+    <div class="portals">
+
+      <a href="/customer" class="portal portal-customer">
+        <div class="portal-icon-wrap">🛒</div>
+        <div class="portal-name">Customer</div>
+        <div class="portal-desc">Browse menu, cart & pay</div>
+        <div class="portal-arrow">→</div>
+      </a>
+
+      <a href="/manager" class="portal portal-manager">
+        <div class="portal-icon-wrap">📊</div>
+        <div class="portal-name">Manager</div>
+        <div class="portal-desc">Orders, stock & alerts</div>
+        <div class="portal-arrow">→</div>
+      </a>
+
+    </div>
+
+    <!-- Footer -->
+    <p class="footnote">Secured portal &nbsp;·&nbsp; <span>Hotel TakeAway System v1.0</span></p>
+
+  </div>
+
+  <!-- Decorative dots -->
+  <div class="dots">
+    <div class="dot"></div>
+    <div class="dot"></div>
+    <div class="dot"></div>
+  </div>
+
+</body>
+</html>
